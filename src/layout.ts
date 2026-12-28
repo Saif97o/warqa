@@ -1,6 +1,13 @@
 import type { Point } from "./image.js";
 export type T = (ar: string, en: string) => string;
-export type Photo = { original: string; src: string; points: Point[] };
+export type Photo = {
+  original: string;
+  src: string;
+  points: Point[];
+  enhanced?: boolean;
+  review?: boolean;
+  detected?: boolean;
+};
 export type Row = { name: string; sides: (Photo | null)[] };
 export type Tile = {
   src: string;
@@ -44,17 +51,15 @@ export function layout(rows: Row[], { w, h, gap, copies, flip }: Settings) {
         const x = parallel
           ? 105 + (side === Number(flip) ? gap / 2 : -gap / 2 - w)
           : 105 - w / 2;
-        pages
-          .at(-1)!
-          .push({
-            src: photo.src,
-            x,
-            y: 10 + line * (h + gap),
-            w,
-            h,
-            row,
-            side,
-          });
+        pages.at(-1)!.push({
+          src: photo.src,
+          x,
+          y: 10 + line * (h + gap),
+          w,
+          h,
+          row,
+          side,
+        });
         if (!parallel) line++;
       });
       if (parallel) line++;

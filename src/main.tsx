@@ -48,6 +48,7 @@ function App() {
   const [rows, setRows] = useState<Row[]>([]),
     [s, update] = useState(defaults),
     [page, go] = useState(0);
+  const [enhance, setEnhance] = useState(true);
   const [auto, crop] = useState(true),
     [paired, pair] = useState(true),
     [busy, loading] = useState(false),
@@ -105,7 +106,7 @@ function App() {
     try {
       for (const f of input) {
         try {
-          accepted.push(await readPhoto(f, auto));
+          accepted.push(await readPhoto(f, auto, enhance, s.w >= s.h));
         } catch {
           failed++;
         }
@@ -130,10 +131,15 @@ function App() {
               "تعذّر فتح بعض الصور. استخدم JPG أو PNG أو WebP حتى 30 ميغابايت.",
               "Some files failed. Use JPG, PNG or WebP up to 30 MB each.",
             )
-          : t(
-              "راجع القص وترتيب الوجه والظهر قبل الطباعة.",
-              "Check cropping and side order before printing.",
-            ),
+          : accepted.some((p) => p.review)
+            ? t(
+                "لم تتضح كل الحواف. احتفظنا بالإطار الكامل للصور المعلّمة للمراجعة.",
+                "Some edges are unclear. Review the flagged uncropped images.",
+              )
+            : t(
+                "راجع القص وترتيب الوجه والظهر قبل الطباعة.",
+                "Check cropping and side order before printing.",
+              ),
       );
     } finally {
       loading(false);
@@ -334,13 +340,27 @@ function App() {
                 ))}
               </div>
               <label className="between">
-                {t("قص تلقائي وتصحيح الميل", "Auto crop & straighten")}
+                {t("كشف حدود المستمسك وقصّه", "Auto crop & straighten")}
                 <input
                   type="checkbox"
                   checked={auto}
                   onChange={() => crop(!auto)}
                 />
               </label>
+              <label className="between">
+                {t("توضيح الصور تلقائياً", "Auto enhance photos")}
+                <input
+                  type="checkbox"
+                  checked={enhance}
+                  onChange={(e) => setEnhance(e.target.checked)}
+                />
+              </label>
+              <small>
+                {t(
+                  "تُطبّق الخيارات على الصور الجديدة. اضغط على المصغّرة لتعديل النتيجة.",
+                  "Applies to new photos. Tap a thumbnail to adjust the result.",
+                )}
+              </small>
               {!!rows.length && (
                 <fieldset disabled={busy}>
                   <People
@@ -392,6 +412,7 @@ function App() {
           fallback={<div className="toast">{t("جارٍ التحميل", "Loading…")}</div>}
         >
           <Editor
+            landscape={s.w >= s.h}
             t={t}
             close={() => edit(null)}
             photo={rows[target[0]].sides[target[1]]!}

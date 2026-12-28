@@ -1,3 +1,4 @@
+import { detect, clarify } from "./scanner";
 import { useState, useRef, useEffect } from "react";
 import { RotateCw, Scan, Maximize, Check } from "lucide-react";
 import {
@@ -8,17 +9,18 @@ import {
   valid,
   corners,
   warp,
-  find,
   type Point,
 } from "./image.js";
 import { Modal } from "./ui";
 import type { Photo, T } from "./layout";
 export default function Editor({
+  landscape,
   photo,
   t,
   close,
   save,
 }: {
+  landscape: boolean;
   photo: Photo;
   t: T;
   close: () => void;
@@ -27,6 +29,8 @@ export default function Editor({
   const [image, setImage] = useState<HTMLCanvasElement>(),
     [points, set] = useState(photo.points),
     [err, error] = useState(false);
+  const [enhance, toggle] = useState(!!photo.enhanced),
+    [preview, show] = useState(false);
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => {
     load(photo.original)
@@ -64,68 +68,104 @@ export default function Editor({
       </p>
       {image && (
         <>
-          <div
-            className="crop"
-            dir="ltr"
-            ref={area}
-            style={{
-              width: "min(100%, " + (50 * image.width) / image.height + "vh)",
-              aspectRatio: String(image.width / image.height),
-            }}
-          >
-            <canvas
-              ref={(el) => {
-                if (el) el.getContext("2d")!.drawImage(image, 0, 0);
+          {preview && valid(points) ? (
+            <img
+              style={{
+                display: "block",
+                width: "100%",
+                maxHeight: "48vh",
+                objectFit: "contain",
+                margin: "14px auto",
               }}
-              width={image.width}
-              height={image.height}
+              src={warp(
+                fit(image, 1100),
+                points,
+                enhance ? clarify : undefined,
+              )}
+              alt={t("نتيجة المعالجة", "Processed preview")}
             />
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-              <polygon
-                points={points
-                  .map((p) => p.map((x) => x * 100).join(","))
-                  .join(" ")}
-                fill="#75ffce22"
-                stroke="#03ce9f"
-                strokeWidth=".65"
-              />
-            </svg>
-            {points.map(([x, y], k) => (
-              <button
-                key={k}
-                aria-label={t("زاوية ", "Corner ") + (k + 1)}
-                style={{ left: x * 100 + "%", top: y * 100 + "%" }}
-                onPointerDown={(e) =>
-                  e.currentTarget.setPointerCapture(e.pointerId)
-                }
-                onPointerMove={(e) => {
-                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                    const r = area.current!.getBoundingClientRect();
-                    change(
-                      k,
-                      (e.clientX - r.left) / r.width,
-                      (e.clientY - r.top) / r.height,
-                    );
-                  }
+          ) : (
+            <div
+              className="crop"
+              dir="ltr"
+              ref={area}
+              style={{
+                width: "min(100%, " + (50 * image.width) / image.height + "vh)",
+                aspectRatio: String(image.width / image.height),
+              }}
+            >
+              <canvas
+                ref={(el) => {
+                  if (el) el.getContext("2d")!.drawImage(image, 0, 0);
                 }}
-                onKeyDown={(e) => {
-                  if (e.key.startsWith("Arrow")) {
-                    e.preventDefault();
-                    change(
-                      k,
-                      x +
-                        (Number(e.key === "ArrowRight") -
-                          Number(e.key === "ArrowLeft")) *
-                          0.003,
-                      y +
-                        (Number(e.key === "ArrowDown") -
-                          Number(e.key === "ArrowUp")) *
-                          0.003,
-                    );
+                width={image.width}
+                height={image.height}
+              />
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                <polygon
+                  points={points
+                    .map((p) => p.map((x) => x * 100).join(","))
+                    .join(" ")}
+                  fill="#75ffce22"
+                  stroke="#03ce9f"
+                  strokeWidth=".65"
+                />
+              </svg>
+              {points.map(([x, y], k) => (
+                <button
+                  key={k}
+                  aria-label={t("زاوية ", "Corner ") + (k + 1)}
+                  style={{ left: x * 100 + "%", top: y * 100 + "%" }}
+                  onPointerDown={(e) =>
+                    e.currentTarget.setPointerCapture(e.pointerId)
                   }
+                  onPointerMove={(e) => {
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                      const r = area.current!.getBoundingClientRect();
+                      change(
+                        k,
+                        (e.clientX - r.left) / r.width,
+                        (e.clientY - r.top) / r.height,
+                      );
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key.startsWith("Arrow")) {
+                      e.preventDefault();
+                      change(
+                        k,
+                        x +
+                          (Number(e.key === "ArrowRight") -
+                            Number(e.key === "ArrowLeft")) *
+                            0.003,
+                        y +
+                          (Number(e.key === "ArrowDown") -
+                            Number(e.key === "ArrowUp")) *
+                            0.003,
+                      );
+                    }
+                  }}
+                />
+              ))}
+            </div>
+          )}
+          <div className="between wrap" style={{ marginBottom: 14 }}>
+            <label className="flex">
+              <input
+                type="checkbox"
+                checked={enhance}
+                onChange={(e) => {
+                  toggle(e.target.checked);
+                  show(true);
                 }}
               />
-            ))}
+              {t("تحسين الوضوح", "Enhance details")}
+            </label>
+            <button disabled={!valid(points)} onClick={() => show(!preview)}>
+              {preview
+                ? t("ضبط الزوايا", "Edit corners")
+                : t("معاينة النتيجة", "Preview result")}
+            </button>
           </div>
           <div className="flex wrap">
             <button onClick={rotate}>
@@ -134,7 +174,8 @@ export default function Editor({
             </button>
             <button
               onClick={() => {
-                const p = find(image);
+                show(false);
+                const p = detect(image, landscape);
                 error(!p);
                 if (p) set(p);
               }}
@@ -144,6 +185,7 @@ export default function Editor({
             </button>
             <button
               onClick={() => {
+                show(false);
                 set(corners());
                 error(false);
               }}
@@ -158,7 +200,8 @@ export default function Editor({
                 try {
                   save({
                     original: jpg(image),
-                    src: warp(image, points),
+                    src: warp(image, points, enhance ? clarify : undefined),
+                    enhanced: enhance,
                     points,
                   });
                 } catch {

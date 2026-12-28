@@ -33,65 +33,8 @@ function valid(p) {
     return (a - x) * (d - y) - (b - y) * (c - x) > 0.009;
   });
 }
-// Estimate the border colour and find the largest contrasting connected region.
-function find(src) {
-  let c = fit(src, 480),
-    w = c.width,
-    h = c.height,
-    n = w * h,
-    d = c.getContext("2d").getImageData(0, 0, w, h).data;
-  let edges = [];
-  for (let i = 0; i < n; i++)
-    if (i % w < 3 || i % w >= w - 3 || i < 3 * w || i >= n - 3 * w)
-      edges.push(i);
-  const median = (a) => a.sort((x, y) => x - y)[a.length >> 1],
-    bg = [0, 1, 2].map((k) => median(edges.map((i) => d[i * 4 + k]))),
-    dist = (i) => Math.max(...bg.map((a, k) => Math.abs(a - d[4 * i + k]))),
-    th = Math.max(28, median(edges.map(dist)) * 2.6);
-  let mask = Uint8Array.from({ length: n }, (_, i) => (dist(i) > th ? 1 : 0)),
-    q = new Int32Array(n),
-    best = 0,
-    p = null;
-  for (let i = 0; i < n; i++)
-    if (mask[i]) {
-      let end = 1;
-      q[0] = i;
-      mask[i] = 0;
-      for (let j = 0; j < end; j++) {
-        let v = q[j];
-        for (let a of [
-          v - w,
-          v + w,
-          v % w ? v - 1 : -1,
-          v % w < w - 1 ? v + 1 : -1,
-        ])
-          if (mask[a]) {
-            mask[a] = 0;
-            q[end++] = a;
-          }
-      }
-      if (end < 0.065 * n || end <= best) continue;
-      let r = [],
-        score = [-Infinity, -Infinity, -Infinity, -Infinity];
-      for (let j = 0; j < end; j++) {
-        let x = q[j] % w,
-          y = Math.floor(q[j] / w);
-        [-x - y, x - y, x + y, y - x].forEach((s, k) => {
-          if (s > score[k]) {
-            score[k] = s;
-            r[k] = [x / w, y / h];
-          }
-        });
-      }
-      if (valid(r)) {
-        best = end;
-        p = r;
-      }
-    }
-  return p;
-}
 // Inverse projective mapping with bilinear interpolation.
-function warp(c, p) {
+function warp(c, p, enhance) {
   let [[x, y], [a, b], [e, f], [l, m]] = p,
     dx = a - e,
     dy = b - f,
@@ -132,7 +75,8 @@ function warp(c, p) {
           ry * (d[r + w * 4] * (1 - rx) + d[r + w * 4 + 4] * rx);
       im.data[k++] = 255;
     }
+  if (enhance) enhance(im.data, W, L);
   g.putImageData(im, 0, 0);
   return jpg(o);
 }
-export { canvas, jpg, load, fit, corners, valid, find, warp };
+export { canvas, jpg, load, fit, corners, valid, warp };

@@ -1,6 +1,12 @@
-import { fit, load, jpg, find, corners, warp, canvas } from "./image.js";
+import { detect, clarify } from "./scanner";
+import { fit, load, jpg, corners, warp, canvas } from "./image.js";
 import type { Photo, Row } from "./layout";
-export async function readPhoto(file: File, auto: boolean): Promise<Photo> {
+export async function readPhoto(
+  file: File,
+  auto: boolean,
+  enhanced: boolean,
+  landscape: boolean,
+): Promise<Photo> {
   if (
     !/^image\/(png|jpeg|webp)$/.test(file.type) ||
     file.size > 30 * 1024 * 1024
@@ -11,9 +17,20 @@ export async function readPhoto(file: File, auto: boolean): Promise<Photo> {
     const img = await load(url);
     const c = fit(img, 2400);
     if (Math.min(c.width, c.height) < 20) throw Error();
-    const p = auto ? find(c) : null,
+    const p = auto ? detect(c, landscape) : null,
       original = jpg(c);
-    return { original, src: p ? warp(c, p) : original, points: p ?? corners() };
+    const points = p ?? corners();
+    return {
+      original,
+      points,
+      enhanced,
+      review: auto && !p,
+      detected: !!p,
+      src:
+        p || enhanced
+          ? warp(c, points, enhanced ? clarify : undefined)
+          : original,
+    };
   } finally {
     URL.revokeObjectURL(url);
   }

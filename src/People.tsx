@@ -88,6 +88,25 @@ export function People({
                     <img loading="lazy" src={p.src} alt={side} />
                     <Crop />
                     {side}
+                    {(p.review || p.detected || p.enhanced) && (
+                      <small
+                        style={{
+                          width: "100%",
+                          color: p.review ? "var(--accent)" : "var(--mint)",
+                        }}
+                      >
+                        {[
+                          p.review
+                            ? t("راجع القص", "Check crop")
+                            : p.detected
+                              ? t("قص تلقائي", "Auto cropped")
+                              : null,
+                          p.enhanced ? t("محسّنة", "Enhanced") : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                    )}
                   </button>
                   <div className="flex">
                     <IconButton
